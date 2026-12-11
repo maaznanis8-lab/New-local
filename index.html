@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0a0a0a">
+    <title>Aakhri Local - Mumbai Local Train Horror</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0a0a; }
+        #loading-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(180deg, #0a0a0a 0%, #1a0a0a 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 1000; transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        #loading-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+        .loading-title {
+            font-family: 'Georgia', serif; font-size: clamp(2rem, 8vw, 4rem);
+            font-weight: bold; color: #d4a574; text-shadow: 0 0 30px rgba(212, 165, 116, 0.5);
+            letter-spacing: 0.15em; margin-bottom: 0.5rem; animation: flicker 3s infinite;
+        }
+        .loading-subtitle {
+            font-family: 'Georgia', serif; font-size: clamp(0.9rem, 3vw, 1.3rem);
+            color: #888; letter-spacing: 0.2em; text-transform: uppercase;
+            margin-bottom: 3rem; opacity: 0.8;
+        }
+        .loading-bar-container { width: 80%; max-width: 400px; height: 4px; background: #222; border-radius: 2px; overflow: hidden; }
+        .loading-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #d4a574, #c0392b); transition: width 0.3s ease; }
+        .loading-text { margin-top: 1rem; font-size: 0.85rem; color: #666; font-family: monospace; }
+        .loading-assets { font-size: 0.7rem; color: #444; margin-top: 0.5rem; }
+        @keyframes flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+        #app-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+        @media (orientation: portrait) {
+            #rotate-warning { position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                background: #0a0a0a; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                z-index: 2000; color: #d4a574; font-family: Georgia, serif; text-align: center; padding: 2rem; }
+            #rotate-warning svg { width: 80px; height: 80px; animation: rotate 2s infinite; }
+            @keyframes rotate { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        }
+        @media (orientation: landscape) { #rotate-warning { display: none !important; } }
+    </style>
+</head>
+<body>
+    <div id="rotate-warning" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M21 12a9 9 0 11-6.219-8.56"/>
+            <polyline points="23 4 23 10 17 10"/>
+        </svg>
+        <p style="margin-top: 1.5rem; font-size: 1.2rem; letter-spacing: 0.05em;">Please rotate your device</p>
+        <p style="font-size: 0.85rem; color: #888; margin-top: 0.5rem;">Landscape mode required</p>
+    </div>
+
+    <div id="loading-screen">
+        <div class="loading-title">AAKHRI LOCAL</div>
+        <div class="loading-subtitle">Mumbai Local Train Horror</div>
+        <div class="loading-bar-container"><div class="loading-bar" id="loading-bar"></div></div>
+        <div class="loading-text" id="loading-text">Initializing...</div>
+        <div class="loading-assets" id="loading-assets"></div>
+    </div>
+
+    <canvas id="app-canvas"></canvas>
+
+    <script type="module">
+        import { AssetLoader } from './assets/scripts/AssetLoader.js';
+        import { GameManager } from './assets/scripts/GameManager.js';
+        import { TrainSystem } from './assets/scripts/TrainSystem.js';
+        import { PlayerController } from './assets/scripts/PlayerController.js';
+        import { HorrorSystem } from './assets/scripts/HorrorSystem.js';
+        import { SanitySystem } from './assets/scripts/SanitySystem.js';
+        import { StationSystem } from './assets/scripts/StationSystem.js';
+        import { FlashlightSystem } from './assets/scripts/FlashlightSystem.js';
+        import { AudioManager } from './assets/scripts/AudioManager.js';
+        import { SaveSystem } from './assets/scripts/SaveSystem.js';
+        import { InputManager } from './assets/scripts/InputManager.js';
+        import { UIManager } from './assets/scripts/UIManager.js';
+
+        // Loading screen elements
+        const loadingScreen = document.getElementById('loading-screen');
+        const loadingBar = document.getElementById('loading-bar');
+        const loadingText = document.getElementById('loading-text');
+        const loadingAssets = document.getElementById('loading-assets');
+
+        function updateLoading(percent, text, asset = '') {
+            loadingBar.style.width = percent + '%';
+            loadingText.textContent = text;
+            if (asset) loadingAssets.textContent = 'Loading: ' + asset;
+        }
+
+        // PlayCanvas Application
+        const canvas = document.getElementById('app-canvas');
+        const app = new pc.Application(canvas, {
+            graphicsDeviceOptions: {
+                alpha: false,
+                antialias: true,
+                preferWebGl2: true,
+                powerPreference: 'high-performance',
+                preserveDrawingBuffer: false
+            },
+            assetPrefix: '',
+            scriptPrefix: '',
+            resourcePrefix: ''
+        });
+
+        app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+        app.setCanvasResolution(pc.RESOLUTION_AUTO);
+        window.addEventListener('resize', () => app.resizeCanvas());
+
+        // Initialize asset loader
+        const assetLoader = new AssetLoader(app, updateLoading);
+        
+        async function init() {
+            updateLoading(5, 'Loading asset manifest...');
+            
+            // Load manifest first
+            await assetLoader.loadManifest('assets/asset-manifest.json');
+            
+            updateLoading(10, 'Preloading critical assets...');
+            
+            // Preload critical models (train, station, player)
+            await assetLoader.preloadCritical([
+                'emu_main', 'indian_main', 'brick', 'low_poly',
+                'coal_car', 'tank_car', 'station_platform',
+                'ghost_character', 'ghost_woman', 'monster_creature',
+                'haunted_house', 'victorian_mansion'
+            ]);
+            
+            updateLoading(40, 'Initializing game systems...');
+            
+            // Initialize core systems
+            const gameManager = new GameManager(app);
+            const trainSystem = new TrainSystem(app, assetLoader);
+            const playerController = new PlayerController(app, assetLoader);
+            const horrorSystem = new HorrorSystem(app, assetLoader);
+            const sanitySystem = new SanitySystem(app);
+            const stationSystem = new StationSystem(app, assetLoader);
+            const flashlightSystem = new FlashlightSystem(app);
+            const audioManager = new AudioManager(app);
+            const saveSystem = new SaveSystem(app);
+            const inputManager = new InputManager(app);
+            const uiManager = new UIManager(app);
+            
+            // Wire systems together
+            gameManager.init({
+                trainSystem, playerController, horrorSystem, sanitySystem,
+                stationSystem, flashlightSystem, audioManager, saveSystem,
+                inputManager, uiManager, assetLoader
+            });
+            
+            trainSystem.init(gameManager);
+            playerController.init(gameManager);
+            horrorSystem.init(gameManager);
+            sanitySystem.init(gameManager);
+            stationSystem.init(gameManager);
+            flashlightSystem.init(gameManager);
+            audioManager.init(gameManager);
+            saveSystem.init(gameManager);
+            inputManager.init(gameManager);
+            uiManager.init(gameManager);
+            
+            updateLoading(80, 'Loading remaining assets...');
+            
+            // Load remaining assets in background
+            assetLoader.loadAllRemaining().then(() => {
+                updateLoading(100, 'Ready!');
+                setTimeout(() => {
+                    loadingScreen.classList.add('hidden');
+                    gameManager.start();
+                }, 500);
+            });
+            
+            // Start render loop
+            app.start();
+        }
+        
+        init().catch(err => {
+            console.error('Failed to initialize:', err);
+            loadingText.textContent = 'Error: ' + err.message;
+            loadingText.style.color = '#c0392b';
+        });
+    </script>
+</body>
+</html>

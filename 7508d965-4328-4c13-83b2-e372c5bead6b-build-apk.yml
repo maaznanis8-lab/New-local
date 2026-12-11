@@ -1,0 +1,62 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+      
+      - name: Download GLB assets (177 MB)
+        run: |
+          mkdir -p assets/models
+          cd assets/models
+          # Download the pre-packaged assets ZIP from LobeHub
+          curl -L -o assets.zip "https://app.lobehub.com/f/file_DHzazpuc8Gs7"
+          unzip -q assets.zip "assets/models/*" -d .
+          mv assets/models/* .
+          rm -rf assets.zip assets
+          echo "Assets extracted: $(find . -name '*.glb' | wc -l) GLB files"
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 34
+          ndk-version: r26c
+          
+      - name: Install dependencies
+        run: npm ci
+        
+      - name: Build web assets
+        run: npm run build:web
+        
+      - name: Add Android platform
+        run: npx cap add android
+        
+      - name: Build APK
+        run: npm run cap:build
+        
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AakhriLocal-APK
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 30

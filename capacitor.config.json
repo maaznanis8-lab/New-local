@@ -1,0 +1,34 @@
+{
+  "appId": "com.aakhri.local",
+  "appName": "Aakhri Local",
+  "webDir": "build",
+  "bundledWebRuntime": false,
+  "android": {
+    "minWebViewVersion": 70,
+    "buildOptions": {
+      "keystorePath": "",
+      "keystoreAlias": "",
+      "keystorePassword": "",
+      "keyPassword": ""
+    },
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 3000,
+      "launchAutoHide": true,
+      "backgroundColor": "#0a0a0a",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false
+    },
+    "ScreenOrientation": {
+      "orientation": "landscape"
+    },
+    "StatusBar": {
+      "style": "dark",
+      "backgroundColor": "#0a0a0a"
+    }
+  }
+}
